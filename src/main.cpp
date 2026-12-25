@@ -2129,7 +2129,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         updates::show(hWnd, wParam != 0, lParam);
         return 0;
     case WM_COMMAND: {
-        if (LOWORD(wParam) == updates::checkCommand) { updates::check(hWnd, true); return 0; }
+        if (LOWORD(wParam) == updates::checkCommand) { updates::check(hWnd, true, (GetKeyState(VK_SHIFT) & 0x8000) != 0); return 0; }
         WORD id = LOWORD(wParam);
         WORD code = HIWORD(wParam);
         

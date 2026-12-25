@@ -94,7 +94,9 @@ bool fetch(Release& release) {
 
 // Only the window thread reads or writes these flags.
 inline bool pending = false, requested = false;
-void check(HWND window, bool manual) {
+inline bool previewRequested = false;
+void check(HWND window, bool manual, bool preview = false) {
+    previewRequested |= preview;
     requested |= manual;
     if (pending) return;
     pending = true;
@@ -108,19 +110,20 @@ void check(HWND window, bool manual) {
 void show(HWND window, bool ok, LPARAM data) {
     std::unique_ptr<Release> release(reinterpret_cast<Release*>(data));
     bool manual = requested;
-    requested = pending = false;
+    bool preview = previewRequested;
+    previewRequested = requested = pending = false;
     if (!ok) {
         if (manual) MessageBoxW(window, L"Release notes could not be retrieved. Try again later.", L"Check for updates", MB_OK);
         return;
     }
     Release installed;
     parse(std::wstring(L"# v") + version + L"\nInstalled", installed);
-    if (release->number <= installed.number) {
+    if (!preview && release->number <= installed.number) {
         if (manual) MessageBoxW(window, L"You are running the latest available version.", L"Check for updates", MB_OK);
         return;
     }
     std::wstring name = UPDATE_PRO ? L"FrameMeld Pro " : L"FrameMeld ";
-    std::wstring title = name + release->tag + L" is available";
+    std::wstring title = name + release->tag + (preview ? L" (update preview)" : L" is available");
     std::wstring filename = (UPDATE_PRO ? L"FrameMeld-Pro-" : L"FrameMeld-") + release->tag + L"-win64.7z";
     TASKDIALOG_BUTTON buttons[] = {{100, UPDATE_PRO ? L"Download update from Ko-fi" : L"Download update from GitHub"},
                                    {101, L"Download update from itch.io"}};
