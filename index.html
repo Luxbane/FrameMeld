@@ -12,10 +12,10 @@
 
     <!-- SEO & Metadata -->
     <title>FrameMeld — AI Video Frame Interpolation GUI</title>
-    <meta name="description" content="FrameMeld is a lightweight native desktop GUI for RIFE AI video frame interpolation (CUDA & NCNN Vulkan) with hardware-accelerated encoding (AV1, HEVC, H.264).">
-    <meta name="keywords" content="FrameMeld, RIFE, AI frame interpolation, 60fps, 120fps, video upscaler, NVENC, AMF, QSV, Vulkan, NCNN, CUDA">
+    <meta name="description" content="FrameMeld is a lightweight native desktop GUI for RIFE and XVFI video frame interpolation on Windows with hardware-accelerated encoding (AV1, HEVC, H.264).">
+    <meta name="keywords" content="FrameMeld, RIFE, XVFI, AI frame interpolation, 60fps, 120fps, video upscaler, NVENC, AMF, QSV, Vulkan, NCNN, CUDA">
     <meta property="og:title" content="FrameMeld — AI Video Frame Interpolation GUI">
-    <meta property="og:description" content="RIFE video frame interpolation with hardware-accelerated encoding (AV1 / HEVC / H.264) in a lightweight native Win32 GUI.">
+    <meta property="og:description" content="RIFE and XVFI video frame interpolation with hardware-accelerated encoding (AV1 / HEVC / H.264) in a lightweight native Win32 GUI.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://luxbane.github.io/FrameMeld/">
     <meta property="og:image" content="https://luxbane.github.io/FrameMeld/favicon-192x192.png">
@@ -243,7 +243,7 @@
             </div>
             <h1>FrameMeld</h1>
             <p class="tagline">
-                Turn standard 24/30 FPS videos into buttery-smooth 60 FPS and 120 FPS using state-of-the-art RIFE AI and hardware-accelerated video encoding.
+                Double or quadruple your video's frame rate with RIFE or XVFI. Turn 30 FPS footage into 60 or 120 FPS video with hardware-accelerated encoding.
             </p>
             <div class="cta-buttons">
                 <a href="https://github.com/Luxbane/FrameMeld/releases/latest" class="btn btn-primary" target="_blank" rel="noopener">
@@ -266,8 +266,8 @@
             </div>
             <div class="card">
                 <div class="card-icon">🧠</div>
-                <h3>Dual RIFE AI Engines</h3>
-                <p>Choose <strong>RIFE CUDA</strong> for maximum NVIDIA performance (v4.0, v4.25, v4.26) or <strong>RIFE NCNN</strong> for cross-vendor AMD/Intel/NVIDIA Vulkan acceleration.</p>
+                <h3>RIFE and XVFI interpolation</h3>
+                <p>On NVIDIA GPUs, choose <strong>XVFI CUDA</strong> (X4K1000FPS) or <strong>RIFE CUDA</strong> (v4.0, v4.25, v4.26). <strong>RIFE NCNN</strong> uses Vulkan on compatible AMD, Intel, and NVIDIA GPUs.</p>
             </div>
             <div class="card">
                 <div class="card-icon">🚀</div>
@@ -287,7 +287,7 @@
             <div class="card">
                 <div class="card-icon">📦</div>
                 <h3>Automated Setup</h3>
-                <p>Self-contained runtime manager downloads only the tools you need (FFmpeg + chosen RIFE model) directly on first launch.</p>
+                <p>Use Runtime Downloads to install FFmpeg and the components for your chosen engine. FrameMeld Free downloads the XVFI model separately from Hugging Face.</p>
             </div>
         </section>
 
