@@ -3,11 +3,15 @@ license: mit
 ---
 # FrameMeld
 
-RIFE video frame interpolation with hardware-accelerated encoding (AV1 / HEVC / H.264), wrapped in a simple desktop GUI.
+FrameMeld is a native Windows app for video frame interpolation with RIFE or XVFI. Select an engine to generate intermediate frames, then encode the result as AV1, HEVC, or H.264 using FFmpeg.
 
-FrameMeld integrates RIFE AI frame interpolation (CUDA & NCNN/Vulkan) with GPU hardware-accelerated video encoding (AV1 / HEVC / H.264 via FFmpeg) in a lightweight, native desktop GUI — no manual frame extraction, no terminal juggling.
+| Interpolation engine | Supported GPU |
+| --- | --- |
+| XVFI CUDA (X4K1000FPS) | NVIDIA with CUDA |
+| RIFE CUDA | NVIDIA with CUDA |
+| RIFE NCNN | AMD, Intel, or NVIDIA with Vulkan |
 
-> **NVIDIA, AMD, and Intel GPUs are supported.** Pick RIFE CUDA (NVIDIA only, fastest) or RIFE NCNN (NVIDIA/AMD/Intel via Vulkan) for interpolation, and NVENC/AMF/QSV/software for encoding — independently of each other. FrameMeld auto-detects your GPU(s) and disables encoder options your hardware doesn't support.
+You can choose the output encoder independently of the interpolation engine. FrameMeld detects the available GPU hardware and offers NVENC, AMF, QSV, or software encoding.
 
 ---
 
@@ -37,9 +41,9 @@ FrameMeld integrates RIFE AI frame interpolation (CUDA & NCNN/Vulkan) with GPU h
 
 ## Features
 
-- **Two interpolation engines**: RIFE CUDA (NVIDIA, fastest) and RIFE NCNN (NVIDIA/AMD/Intel via Vulkan), switchable from the main screen
+- **XVFI interpolation** is available in Free starting with v1.6.0. Choose 2× or 4× to turn a 30 FPS source into 60 or 120 FPS using the X4K1000FPS model.
 - **Four encoder backends**: NVIDIA NVENC, AMD AMF, Intel QSV, and software (SVT-AV1 / x265 / x264) — each with AV1/HEVC/H.264 options
-- **GPU auto-detection** — encoder options that don't match your installed hardware are automatically disabled, and RIFE CUDA is only selectable when an NVIDIA GPU is actually present
+- **GPU auto-detection** — encoder options that don't match your installed hardware are automatically disabled, and both CUDA engines require a detected NVIDIA GPU
 - **Hardware-accelerated frame extraction** (NVDEC on NVIDIA, DirectX-based decode elsewhere) to reduce CPU load during the extract step
 - **Vendor-appropriate presets** (NVENC's p1–p7, AMF's speed/balanced/quality, QSV/software's veryfast–veryslow) that switch automatically with your encoder choice
 - **Configurable CQ/CRF**
@@ -61,7 +65,7 @@ FrameMeld integrates RIFE AI frame interpolation (CUDA & NCNN/Vulkan) with GPU h
   - AMD: AMF-capable GPU for AV1/HEVC/H.264 AMF encoding
   - Intel: QSV-capable GPU for AV1/HEVC/H.264 QSV encoding
   - No hardware encoder? Software encoding (SVT-AV1/x265/x264) works on any CPU, just slower.
-- **RIFE CUDA** (optional, NVIDIA only) requires an NVIDIA GPU. **RIFE NCNN** works on NVIDIA/AMD/Intel via Vulkan.
+- **XVFI CUDA** and **RIFE CUDA** require an NVIDIA GPU and the Python/PyTorch runtime available in FrameMeld. **RIFE NCNN** works on NVIDIA/AMD/Intel via Vulkan.
 - **Internet connection on first launch**, to download the runtime (see [How the runtime works](#how-the-runtime-works) below).
 
 ---
@@ -81,11 +85,11 @@ FrameMeld integrates RIFE AI frame interpolation (CUDA & NCNN/Vulkan) with GPU h
 
 ## How the Runtime Works
 
-FrameMeld itself is a small download. The heavier dependencies — FFmpeg, and your chosen RIFE engine (CUDA needs a Python+PyTorch distribution; NCNN is just a small portable executable) — are fetched on first launch and stored in:
+Open **Runtime Downloads** to install FFmpeg and the components for your selected engine. XVFI CUDA and RIFE CUDA share the Python/PyTorch runtime and use separate model packages. RIFE NCNN uses a portable Vulkan executable. FrameMeld installs these files under
 ```
 %LOCALAPPDATA%\FrameMeld\runtime\
 ```
-This keeps the initial download small and lets FrameMeld update those components independently of the app itself. You only need to download the engine you actually plan to use — switching engines later just downloads the other one. The app won't let you start a job until FFmpeg and your selected AI model are downloaded.
+The Free application archive contains no XVFI model weights. Selecting **XVFI CUDA (X4K1000FPS)** lets you install its separate model package from Hugging Face. During interpolation, FrameMeld Free writes temporary PNG frames to disk.
 
 These files are mirrored (as `.7z` archives) from their original sources on [Hugging Face](https://huggingface.co/Luxbane/FrameMeld/tree/main) — see [Credits & Licenses](#credits--licenses) for where each component actually comes from.
 
@@ -110,7 +114,7 @@ The script will:
 
 ## Usage
 
-1. Launch `FrameMeld.exe`. Pick an interpolation engine from the **Engine** dropdown, then use the **Setup** section to download FFmpeg and that engine's files (only shown when something's missing, or via the **Runtime Downloads** button).
+1. Launch `FrameMeld.exe` and select an **Engine**. To try XVFI on NVIDIA, select **XVFI CUDA (X4K1000FPS)**. Open **Runtime Downloads** and install any missing components shown for the selected engine.
 2. Click **Input** and select a video. Its resolution, framerate, frame count, and duration will appear automatically.
 3. Click **Output Folder** and pick where the result should be saved.
 4. Choose an output **Format** (.mkv / .mp4 / .mov / .webm).
@@ -124,6 +128,7 @@ The script will:
 FrameMeld is open-source software licensed under the **MIT License** (see [`LICENSE`](./LICENSE)).
 
 - GUI FrameMeld C++: Luxbane (MIT)
+- **XVFI** by Hyeonjun Sim, Jihyong Oh, and Munchurl Kim. The authors specify research and education use for their source code and datasets and require formal permission for commercial use. [XVFI project and terms](https://github.com/JihyongOh/XVFI#license)
 - **RIFE CUDA**: [Practical-RIFE](https://github.com/hzwer/Practical-RIFE) by Zhewei Huang (MIT)
 - **RIFE Model & Core Architecture**: [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) by Zhewei Huang (MIT)
 - **RIFE NCNN Vulkan**: [nihui/rife-ncnn-vulkan](https://github.com/nihui/rife-ncnn-vulkan) by nihui (MIT)
