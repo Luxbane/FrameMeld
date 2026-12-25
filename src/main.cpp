@@ -31,6 +31,9 @@
 #include <cmath>
 #include <chrono>
 
+#define UPDATE_PRO 0
+#include "updates.h"
+
 namespace fs = std::filesystem;
 
 // Control IDs
@@ -92,8 +95,14 @@ const std::vector<ModelEntry> MODELS = {
     {"rife-cuda-opt", L"RIFE CUDA (Optimized / Low CPU) [PRO]", L"PRO Exclusive \u2014 Direct in-memory streaming pipe, zero disk temp files & low CPU temperature.", "NVIDIA"},
     {"rife-cuda", L"RIFE CUDA", L"NVIDIA GPUs (CUDA). Fastest option \u2014 recommended if you have an RTX/GTX card.", "NVIDIA"},
     {"rife-ncnn-opt", L"RIFE NCNN (Optimized / Low CPU) [PRO]", L"PRO Exclusive \u2014 Fast low-temp buffer, multi-GPU targeting & zero CPU boost overheating.", ""},
-    {"rife-ncnn", L"RIFE NCNN", L"AMD / Intel / NVIDIA (Vulkan). Broader GPU compatibility, no CUDA/PyTorch needed. Note: native 2x only \u2014 4x runs two passes.", ""}
+    {"rife-ncnn", L"RIFE NCNN", L"AMD / Intel / NVIDIA (Vulkan). Broader GPU compatibility, no CUDA/PyTorch needed. Note: native 2x only \u2014 4x runs two passes.", ""},
+    {"xvfi-cuda-opt", L"XVFI CUDA (Optimized / Low CPU) [PRO]", L"Pro exclusive: CUDA direct streaming.", "NVIDIA"},
+    {"xvfi", L"XVFI CUDA (X4K1000FPS)", L"NVIDIA CUDA. Interpolates extracted PNG frames.", "NVIDIA"}
 };
+
+bool is_pro_engine(const std::string& key) {
+    return key == "rife-cuda-opt" || key == "rife-ncnn-opt" || key == "xvfi-cuda-opt";
+}
 
 struct RifeModelVerEntry {
     std::string dir;
@@ -145,6 +154,7 @@ const std::map<std::string, std::wstring> URLS = {
     {"ffmpeg", L"https://huggingface.co/Luxbane/FrameMeld/resolve/main/ffmpeg.7z"},
     {"py-amp", L"https://huggingface.co/Luxbane/FrameMeld/resolve/main/py-amp.7z"},
     {"rife-cuda", L"https://huggingface.co/Luxbane/FrameMeld/resolve/main/rife-cuda.7z"},
+    {"xvfi", L"https://huggingface.co/Luxbane/FrameMeld/resolve/main/xvfi.7z"},
     {"rife-ncnn", L"https://huggingface.co/Luxbane/FrameMeld/resolve/main/rife-ncnn.7z"}
 };
 
@@ -764,7 +774,10 @@ void job_thread(std::wstring inputPath, std::wstring outPath, int mult, double s
         }
         
         if (!fs::exists(ffmpegExe)) throw std::runtime_error("Invalid path: ffmpeg");
-        if (engine == "rife-cuda") {
+        fs::path xvfi = g_app.runtimePath / "xvfi" / "frames.py";
+        if (engine == "xvfi") {
+            if (!fs::exists(pythonExe) || !fs::exists(xvfi)) throw std::runtime_error("Download Python and XVFI in Runtime Downloads.");
+        } else if (engine == "rife-cuda") {
             if (!fs::exists(pythonExe)) throw std::runtime_error("Invalid path: python");
             if (!fs::exists(rifeScript)) throw std::runtime_error("Invalid path: rife_script");
             if (!fs::exists(rifeModel)) throw std::runtime_error("Invalid path: model");
@@ -828,7 +841,13 @@ void job_thread(std::wstring inputPath, std::wstring outPath, int mult, double s
             ncnnThreads = L"1:1:1";
         }
 
-        if (engine == "rife-cuda") {
+        if (engine == "xvfi") {
+            std::wstringstream cmd;
+            cmd << L"\"" << pythonExe.wstring() << L"\" \"" << xvfi.wstring()
+                << L"\" \"" << srcDir.wstring() << L"\" \"" << dstDir.wstring() << L"\" " << mult;
+            if (run_process_capture(cmd.str(), g_app.rootPath, dummyOut, true) != 0 || g_app.jobCancelled)
+                throw std::runtime_error("XVFI failed. See log.");
+        } else if (engine == "rife-cuda") {
             log_text(L"Running RIFE CUDA (" + s2ws(selVerDir) + L")...");
             std::wstringstream rcmd;
             rcmd << L"\"" << pythonExe.wstring() << L"\" \"" << rifeScript.wstring()
@@ -881,7 +900,7 @@ void job_thread(std::wstring inputPath, std::wstring outPath, int mult, double s
         std::string cq = g_app.config["cq"];
         if (cq.empty()) cq = "28";
         
-        std::wstring encodeCmd = L"\"" + ffmpegExe.wstring() + L"\" -y -framerate 60 -i \"" +
+        std::wstring encodeCmd = L"\"" + ffmpegExe.wstring() + L"\" -y -framerate " + (engine == "xvfi" ? std::to_wstring((g_app.srcFps > 0 ? g_app.srcFps : 30.0) * mult) : L"60") + L" -i \"" +
             pattern + L"\" -i \"" + inputPath + L"\" -map 0:v:0 -map 1:a?" + scaleEncodeFilter +
             L" -c:v " + s2ws(enc) +
             L" -preset " + s2ws(preset) + L" " + qflag + L" " + s2ws(cq) +
@@ -914,6 +933,9 @@ void show_pro_popup(const std::string& key) {
               L"• Low CPU usage & prevents overheating (60-75°C vs 100°C)\n"
               L"• Significant SSD lifespan saving & faster processing\n\n"
               L"Would you like to visit the page to get FrameMeld Pro?";
+    } else if (key == "xvfi-cuda-opt") {
+        msg = L"XVFI CUDA Optimized streams frames directly in FrameMeld Pro.\n\n"
+              L"Would you like to visit the FrameMeld Pro page?";
     } else {
         msg = L"RIFE NCNN Optimized is an exclusive feature of FrameMeld Pro ($5).\n\n"
               L"It provides:\n"
@@ -940,7 +962,7 @@ void start_job() {
         return;
     }
 
-    if (MODELS[engIdx - 1].key == "rife-cuda-opt" || MODELS[engIdx - 1].key == "rife-ncnn-opt") {
+    if (is_pro_engine(MODELS[engIdx - 1].key)) {
         show_pro_popup(MODELS[engIdx - 1].key);
         return;
     }
@@ -1273,6 +1295,15 @@ void refresh_setup() {
             SetWindowTextW(g_app.hGrpEngine, L"RIFE NCNN (Optimized) [PRO] -> Encoder");
             SetWindowTextW(g_app.hStModel, L"FrameMeld Pro Feature");
             EnableWindow(g_app.hBtnModel, FALSE);
+        } else if (engKey == "xvfi") {
+            fs::path dir = g_app.runtimePath / "xvfi";
+            modelOk = fs::exists(dir / "frames.py") && fs::exists(dir / "XVFInet.py") && fs::exists(dir / "XVFInet_X4K1000FPS_exp1_latest.pt");
+            pyOk = hasPy;
+            SetWindowTextW(g_app.hStPy, hasPy ? L"Installed" : L"Not installed");
+            EnableWindow(g_app.hBtnPy, !hasPy);
+            SetWindowTextW(g_app.hGrpEngine, L"XVFI CUDA -> Encoder");
+            SetWindowTextW(g_app.hStModel, modelOk ? L"X4K1000FPS installed" : L"Not installed");
+            EnableWindow(g_app.hBtnModel, !modelOk);
         } else if (engKey == "rife-cuda") {
             SetWindowTextW(g_app.hStPy, hasPy ? L"✓ Installed" : L"Not installed");
             EnableWindow(g_app.hBtnPy, !hasPy);
@@ -1312,7 +1343,7 @@ void refresh_setup() {
         LRESULT isEnabled = SendMessage(g_app.hCmbEncoder, CB_GETITEMDATA, encIdx, 0);
         if (!isEnabled) encOk = false;
     }
-    bool isProEngine = (engIdx > 0 && engIdx <= (int)MODELS.size() && (MODELS[engIdx - 1].key == "rife-cuda-opt" || MODELS[engIdx - 1].key == "rife-ncnn-opt"));
+    bool isProEngine = (engIdx > 0 && engIdx <= (int)MODELS.size() && (is_pro_engine(MODELS[engIdx - 1].key)));
     bool allGood = hasFfmpeg && pyOk && (modelOk || isProEngine) && encOk;
     
     bool showIt = ((!allGood) || (!modelOk && !isProEngine)) || g_app.showSetup;
@@ -1370,6 +1401,12 @@ void apply_theme(bool isDark) {
     }
     
     if (g_app.hWnd) {
+        MENUINFO menuStyle{};
+        menuStyle.cbSize = sizeof(menuStyle);
+        menuStyle.fMask = MIM_BACKGROUND;
+        menuStyle.hbrBack = isDark ? g_app.hDarkBgBrush : GetSysColorBrush(COLOR_MENU);
+        SetMenuInfo(GetMenu(g_app.hWnd), &menuStyle);
+        DrawMenuBar(g_app.hWnd);
         BOOL dwmDark = isDark ? TRUE : FALSE;
         DwmSetWindowAttribute(g_app.hWnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dwmDark, sizeof(dwmDark));
         
@@ -1801,6 +1838,17 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
     case WM_MEASUREITEM: {
         MEASUREITEMSTRUCT* pMIS = (MEASUREITEMSTRUCT*)lParam;
+        if (pMIS->CtlType == ODT_MENU && pMIS->itemID == updates::checkCommand) {
+            HDC dc = GetDC(hWnd);
+            HGDIOBJ previous = SelectObject(dc, g_app.hFont ? g_app.hFont : GetStockObject(DEFAULT_GUI_FONT));
+            SIZE size{};
+            GetTextExtentPoint32W(dc, L"Check for updates", 17, &size);
+            SelectObject(dc, previous);
+            ReleaseDC(hWnd, dc);
+            pMIS->itemWidth = size.cx + 16;
+            pMIS->itemHeight = std::max<int>(size.cy + 6, GetSystemMetrics(SM_CYMENU));
+            return TRUE;
+        }
         if (pMIS->CtlType == ODT_COMBOBOX && (pMIS->CtlID == ID_CMB_ENGINE || pMIS->CtlID == ID_CMB_ENCODER)) {
             if (pMIS->itemID == (UINT)-1) {
                 pMIS->itemHeight = 19;
@@ -1814,6 +1862,21 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     
     case WM_DRAWITEM: {
         DRAWITEMSTRUCT* pDIS = (DRAWITEMSTRUCT*)lParam;
+        if (pDIS->CtlType == ODT_MENU && pDIS->itemID == updates::checkCommand) {
+            bool active = (pDIS->itemState & (ODS_SELECTED | ODS_HOTLIGHT)) != 0;
+            HBRUSH background = active ? GetSysColorBrush(COLOR_HIGHLIGHT) :
+                (g_app.isDarkMode ? g_app.hDarkBgBrush : GetSysColorBrush(COLOR_MENU));
+            FillRect(pDIS->hDC, &pDIS->rcItem, background);
+            int saved = SaveDC(pDIS->hDC);
+            SelectObject(pDIS->hDC, g_app.hFont ? g_app.hFont : GetStockObject(DEFAULT_GUI_FONT));
+            SetBkMode(pDIS->hDC, TRANSPARENT);
+            SetTextColor(pDIS->hDC, active ? GetSysColor(COLOR_HIGHLIGHTTEXT) :
+                (g_app.isDarkMode ? RGB(235, 235, 235) : GetSysColor(COLOR_MENUTEXT)));
+            DrawTextW(pDIS->hDC, L"Check for updates", -1, &pDIS->rcItem, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+            if (pDIS->itemState & ODS_FOCUS) DrawFocusRect(pDIS->hDC, &pDIS->rcItem);
+            RestoreDC(pDIS->hDC, saved);
+            return TRUE;
+        }
         if (pDIS->CtlType == ODT_COMBOBOX && (pDIS->CtlID == ID_CMB_ENGINE || pDIS->CtlID == ID_CMB_ENCODER)) {
             if (pDIS->itemID == (UINT)-1) {
                 HBRUSH hBr = CreateSolidBrush(g_app.isDarkMode ? RGB(52, 52, 52) : GetSysColor(COLOR_WINDOW));
@@ -1946,7 +2009,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         SendMessage(g_app.hCmbEngine, CB_ADDSTRING, 0, (LPARAM)L"-- Please choose an engine --");
         SendMessage(g_app.hCmbEngine, CB_SETITEMDATA, 0, 1);
         for (size_t i = 0; i < MODELS.size(); ++i) {
-            bool isPro = (MODELS[i].key == "rife-cuda-opt" || MODELS[i].key == "rife-ncnn-opt");
+            bool isPro = (is_pro_engine(MODELS[i].key));
             bool hardwareOk = MODELS[i].vendorReq.empty() || (g_app.gpuVendors.count(MODELS[i].vendorReq) > 0);
             std::wstring label = MODELS[i].label;
             if (!hardwareOk) {
@@ -2062,7 +2125,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         break;
     }
     
+    case updates::ready:
+        updates::show(hWnd, wParam != 0, lParam);
+        return 0;
     case WM_COMMAND: {
+        if (LOWORD(wParam) == updates::checkCommand) { updates::check(hWnd, true); return 0; }
         WORD id = LOWORD(wParam);
         WORD code = HIWORD(wParam);
         
@@ -2434,7 +2501,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     
     // Create Window
     RECT wr = {0, 0, 890, 715};
-    AdjustWindowRectEx(&wr, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE, 0);
+    AdjustWindowRectEx(&wr, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, TRUE, 0);
     int w = wr.right - wr.left;
     int h = wr.bottom - wr.top;
     
@@ -2443,9 +2510,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     int x = (screenW - w) / 2;
     int y = (screenH - h) / 2;
     
-    g_app.hWnd = CreateWindowExW(0, L"FrameMeldMainWindow", L"FrameMeld v1.5.1",
+    HMENU menu = CreateMenu();
+    AppendMenuW(menu, MF_OWNERDRAW, updates::checkCommand, L"Check for updates");
+    g_app.hWnd = CreateWindowExW(0, L"FrameMeldMainWindow", L"FrameMeld v1.6.0",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        x, y, w, h, NULL, NULL, hInstance, NULL);
+        x, y, w, h, NULL, menu, hInstance, NULL);
         
     if (!g_app.hWnd) return 1;
     
@@ -2456,6 +2525,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
 
     ShowWindow(g_app.hWnd, nCmdShow);
     UpdateWindow(g_app.hWnd);
+    updates::check(g_app.hWnd, false);
     
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0)) {
